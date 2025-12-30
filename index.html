@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bulk Shoe Inventory Upload</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #f7f7f9;
+      padding: 40px;
+    }
+    .card {
+      max-width: 900px;
+      margin: auto;
+      background: white;
+      border-radius: 14px;
+      padding: 28px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+    }
+    h1 {
+      margin-bottom: 6px;
+    }
+    p {
+      color: #555;
+      margin-bottom: 20px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 16px;
+    }
+    th, td {
+      padding: 10px;
+      border-bottom: 1px solid #eee;
+      text-align: left;
+    }
+    th {
+      background: #fafafa;
+      font-weight: 600;
+    }
+    input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+    }
+    button {
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: none;
+      background: #4f46e5;
+      color: white;
+      font-size: 14px;
+      cursor: pointer;
+      margin-right: 8px;
+    }
+    button.secondary {
+      background: #e5e7eb;
+      color: #111;
+    }
+    button.danger {
+      background: #dc2626;
+    }
+    button:disabled {
+      background: #999;
+    }
+    .actions {
+      margin-top: 16px;
+    }
+    pre {
+      background: #111;
+      color: #0f0;
+      padding: 12px;
+      border-radius: 8px;
+      margin-top: 20px;
+      max-height: 240px;
+      overflow: auto;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Bulk Shoe Inventory Upload</h1>
+    <p>Add shoes using the form below. No JSON needed.</p>
+
+    <table id="itemsTable">
+      <thead>
+        <tr>
+          <th>Image URL</th>
+          <th>SKU</th>
+          <th>Name</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <!-- Rows injected here -->
+      </tbody>
+    </table>
+
+    <div class="actions">
+      <button id="addRow">+ Add Row</button>
+      <button id="upload">Upload to n8n</button>
+    </div>
+
+    <pre id="output"></pre>
+  </div>
+
+  <script>
+    const WEBHOOK_URL = "https://n8n.daythree.ai/webhook/shoe/inventory-ingest2";
+    const tableBody = document.querySelector('#itemsTable tbody');
+    const output = document.getElementById('output');
+
+    function addRow(image_url = '', sku = '', name = '') {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><input placeholder="https://..." value="${image_url}" /></td>
+        <td><input placeholder="SKU" value="${sku}" /></td>
+        <td><input placeholder="Shoe name" value="${name}" /></td>
+        <td><button class="danger">✕</button></td>
+      `;
+
+      tr.querySelector('button').onclick = () => tr.remove();
+      tableBody.appendChild(tr);
+    }
+
+    document.getElementById('addRow').onclick = () => addRow();
+
+    document.getElementById('upload').onclick = async () => {
+      const rows = Array.from(tableBody.querySelectorAll('tr'));
+      const items = [];
+
+      for (const row of rows) {
+        const inputs = row.querySelectorAll('input');
+        const image_url = inputs[0].value.trim();
+        const sku = inputs[1].value.trim();
+        const name = inputs[2].value.trim();
+
+        if (!image_url || !sku || !name) {
+          output.textContent = '❌ All fields are required.';
+          return;
+        }
+
+        items.push({ image_url, sku, name });
+      }
+
+      if (items.length === 0) {
+        output.textContent = '❌ Add at least one row.';
+        return;
+      }
+
+      output.textContent = '⏳ Uploading...';
+
+      try {
+        const res = await fetch(WEBHOOK_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items })
+        });
+
+        const text = await res.text();
+        output.textContent = `✅ Request sent (${res.status})\n${text}`;
+      } catch (err) {
+        output.textContent = '❌ ' + err.message;
+      }
+    };
+
+    // add one empty row by default
+    addRow();
+  </script>
+</body>
+</html>
